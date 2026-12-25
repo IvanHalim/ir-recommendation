@@ -1,0 +1,73 @@
+query_id,split,query
+Q001,train,inverted index and posting lists
+Q002,train,bm25 length normalization
+Q003,train,a search result list with graded relevance
+Q004,train,latent semantic indexing of related words
+Q005,train,how to use saved articles to find more
+Q006,train,alternating least squares for user preferences
+Q007,train,what happens if a reader has no history
+Q008,train,graph centrality with a random surfer
+Q009,train,cluster vertices with eigenvectors
+Q010,train,sampling walks to learn node embeddings
+Q011,train,prevent a link predictor seeing missing edges
+Q012,train,vanishing gradients in deep networks
+Q013,train,learning rate and weight decay in adamw
+Q014,train,batch statistics during inference
+Q015,train,compress inputs into a latent vector
+Q016,train,how is a subword vocabulary constructed
+Q017,train,a decoder must not know the next word
+Q018,train,temperature and nucleus decoding
+Q019,train,how to give answers supporting evidence
+Q020,train,estimating returns before the episode finishes
+Q021,train,why play back old transitions in dqn
+Q022,train,limit changes to the action policy
+Q023,train,beta posterior with successes and failures
+Q024,train,estimate soft cluster assignments
+Q025,train,track a noisy trajectory
+Q026,train,posterior approximation with a lower bound
+Q027,train,bootstrap confidence intervals
+Q028,train,can model confidence be trusted
+Q029,train,avoid data leakage in preprocessing
+Q030,train,optimize a function with expensive trials
+Q031,train,keep a service responsive under heavy load
+Q032,train,recover from duplicate requests
+Q033,train,find the most recent row in each group
+Q034,train,how large is the image region behind a feature
+Q035,train,compute overlap of masks
+Q036,train,retrieve similar photos
+Q037,valid,sort documents by similarity to a query
+Q038,valid,training with harder negative examples in dense search
+Q039,valid,how to avoid repetitive article suggestions
+Q040,valid,message passing on a new graph
+Q041,valid,regularization with randomly disabled units
+Q042,valid,what does word order mean to a transformer
+Q043,valid,compare on policy and off policy control
+Q044,valid,infer the most likely path of hidden states
+Q045,valid,estimate the effect of an intervention
+Q046,valid,second order optimization without matrix inversion
+Q047,valid,investigate the slowest service in a request
+Q048,valid,two augmented views of one photograph
+Q049,test,combine keyword matching and semantic search
+Q050,test,train a model to order candidate documents
+Q051,test,retrieve passages from a book for rag
+Q052,test,what should I read based on other readers
+Q053,test,recommend a brand new article with no clicks
+Q054,test,score a clicked item above an unseen one
+Q055,test,check recommendation quality without using future events
+Q056,test,recommend with a bipartite graph
+Q057,test,which neighbors matter to graph predictions
+Q058,test,help gradients travel through many layers
+Q059,test,when should neural network training stop
+Q060,test,learn word vectors from nearby words
+Q061,test,how do queries keys and values interact
+Q062,test,use simulated experience to improve an agent
+Q063,test,learn from an expert's actions
+Q064,test,sample from a posterior using a markov chain
+Q065,test,compare two retrieval methods on the same queries
+Q066,test,how to evaluate a classifier with rare positives
+Q067,test,test forecasts on later time periods
+Q068,test,tuning parameters with densities of promising trials
+Q069,test,how can I speed up repeated searches
+Q070,test,avoid future feature values in historical joins
+Q071,test,events that arrive out of order
+Q072,test,remove overlapping object boxes
