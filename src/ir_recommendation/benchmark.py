@@ -7,12 +7,14 @@ from pathlib import Path
 
 import numpy as np
 
+from .archive import Bundle, save
 from .data import catalog, events, queries, window
 from .metrics import diversity, measure, top
 from .ranking import fit_reranker, fit_towers
 from .recommend import Shelf, rerank, score_sets
 from .retrieval import Index
 
+WEIGHTS = (0.0, 0.25, 0.50, 0.75, 1.0)
 METRICS = ("precision", "recall", "rr", "ap", "ndcg")
 
 
@@ -25,7 +27,7 @@ def tune_weight(index, validation, k=5):
     if not len(ids):
         raise ValueError("No returning readers with validation targets")
     curve = {}
-    for weight in (0.0, 0.25, 0.50, 0.75, 1.0):
+    for weight in WEIGHTS:
         scores = weight * parts["content"] + (1 - weight) * parts["item_knn"]
         values = []
         for i in ids:
@@ -71,14 +73,14 @@ def summarize(rows, n):
     return result
 
 
-def write_rows(path, records):
+def write_rows(path, records, *, fields=None):
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(records[0]))
+        writer = csv.DictWriter(handle, fieldnames=fields or list(records[0]))
         writer.writeheader()
         writer.writerows(records)
 
 
-def run(folder, *, seeds=(7, 19, 41), quick=False):
+def run(folder, *, seeds=(7, 19, 41), quick=False, pool=20):
     """The split stays fixed across seeds. Only learned parameters vary."""
     import torch
 
@@ -87,6 +89,8 @@ def run(folder, *, seeds=(7, 19, 41), quick=False):
     seeds = tuple(seeds)
     if not seeds or len(set(seeds)) != len(seeds) or min(seeds) < 0:
         raise ValueError("Use distinct nonnegative integer seeds")
+    if pool < 2:
+        raise ValueError("RankNet requires at least two candidates to form pairs")
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=False)
     weights = root / "weights"
@@ -100,7 +104,7 @@ def run(folder, *, seeds=(7, 19, 41), quick=False):
     split = window(log, index.n, 200, 300)
     weight, curve = tune_weight(index, valid)
     shelf = Shelf(index, split.history)
-    ranker = fit_reranker(index, qs, epochs=12 if quick else 100)
+    ranker = fit_reranker(index, qs, epochs=12 if quick else 100, pool=pool)
     rows = []
     settings = {
         "seeds": list(seeds),
@@ -109,6 +113,7 @@ def run(folder, *, seeds=(7, 19, 41), quick=False):
         "test_interval": [200, 300],
         "weight": weight,
         "validation_ndcg": curve,
+        "ranknet_pool": ranker.pool,
         "ranknet_epoch": int(ranker.history[:, 1].argmin() + 1),
     }
     (root / "settings.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
@@ -116,22 +121,16 @@ def run(folder, *, seeds=(7, 19, 41), quick=False):
         print(f"Seed {seed} | training retrieval and recommendation models", flush=True)
         towers = fit_towers(index, seed, epochs=10 if quick else 70)
         scores, factors = score_sets(shelf, split.history, weight, seed, quick)
-        np.savez_compressed(
+        save(
             weights / f"models-{seed}.npz",
-            vocab=np.array(index.words),
-            item_ids=np.array([i.item_id for i in items]),
-            user_ids=np.array(split.users)[split.warm],
-            embedding=towers.embedding,
-            documents=towers.documents,
-            ranknet=ranker.weights,
-            als_users=factors["als"].users,
-            als_items=factors["als"].items,
-            bpr_users=factors["bpr"].users,
-            bpr_items=factors["bpr"].items,
-            tower_loss=towers.history,
-            ranknet_loss=ranker.history,
-            als_loss=factors["als"].history,
-            bpr_loss=factors["bpr"].history,
+            index,
+            Bundle(
+                towers,
+                ranker,
+                factors["als"],
+                factors["bpr"],
+                tuple(np.array(split.users)[split.warm].tolist()),
+            ),
         )
         for stream in [
             evaluate_search(index, qs, ranker, towers),

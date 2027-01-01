@@ -171,11 +171,11 @@ function search(q,method){
   const lsa=db.latent.map(row=>dot(row,normLatent));
   const two_tower=db.documents.map(row=>dot(row,normEmb));
   const rrf=zero();
-  for(const scores of [bm,lsa])order(scores).slice(0,20).forEach((i,k)=>rrf[i]+=1/(21+k));
+  for(const scores of [bm,lsa])order(scores).slice(0,db.sourceDepth).forEach((i,k)=>rrf[i]+=1/(db.rrfConstant+1+k));
   const sb=scale(bm),st=scale(tfidf),sr=scale(rrf),size=Math.max(1,distinct.length);
   const ranknet=all.map(i=>dot([sb[i],st[i],lsa[i],distinct.filter(w=>db.titles[i].includes(w)).length/size,matched[i]/size,sr[i]],db.weights));
   const score=({bm25:bm,tfidf,lsa,two_tower,rrf,ranknet})[method];
-  const ids=method==="ranknet"?sort(score,order(rrf).slice(0,20)):order(score);
+  const ids=method==="ranknet"?order(rrf).slice(0,db.ranknetPool).sort((i,j)=>score[j]-score[i]):order(score);
   return {ids,score,evidence,bm,tfidf,lsa,two_tower,rrf};
 }
 function recommend(history,weight,penalty){
@@ -201,9 +201,9 @@ const help={
  bm25:["BM25","Each matching word gets a vote. Rare words contribute more. Repetition has diminishing returns and document length matters."],
  tfidf:["TF-IDF","Count and weight terms by rarity. Normalize query and document vectors, then rank by their cosine similarity."],
  lsa:["Latent semantic analysis","Compare queries and articles in 20 directions learned from the catalog. A result can appear even without a matching word."],
- rrf:["Reciprocal rank fusion","Fuse the best 20 BM25 and latent semantic results. Each list contributes 1 / (20 + rank), starting at rank 1."],
+ rrf:["Reciprocal rank fusion",`Fuse the best ${db.sourceDepth} BM25 and latent semantic results. Each list contributes 1 / (${db.rrfConstant} + rank), starting at rank 1.`],
  two_tower:["Two towers","A shared word embedding was trained to pair each title with its own summary and tags. The ranking uses cosine similarity and the seed 7 model."],
- ranknet:["RankNet","Rerank up to 20 fusion candidates with a linear model trained on judged document pairs. The features include text scores and title overlap."],
+ ranknet:["RankNet",`Rerank up to ${db.ranknetPool} fusion candidates with a linear model trained on judged document pairs. The features include text scores and title overlap.`],
  rec:["Behind the list","The hybrid blends similarity to saved text with which articles readers chose together. Each component is scaled over unread cards. A diversity penalty discourages repeats. With no history, recommendations start from popularity."]
 };
 function explain(i,result,personal){

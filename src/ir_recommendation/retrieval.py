@@ -12,10 +12,14 @@ STOP = frozenset(
     "a an and are as at be by can do does for from how i in into is it of on or the this to what when which who why with".split()
 )
 TOKEN = re.compile(r"[^\W_]+(?:\+\+|#)?", re.UNICODE)
+NORMALIZATION = "NFKC"
+TITLE_WEIGHT = 2
+SOURCE_DEPTH = 20
+RRF_CONSTANT = 20
 
 
 def tokenize(text):
-    text = unicodedata.normalize("NFKC", text).lower()
+    text = unicodedata.normalize(NORMALIZATION, text).lower()
     return [word for word in TOKEN.findall(text) if word not in STOP]
 
 
@@ -29,7 +33,7 @@ def scale(x):
     return x / np.maximum(np.max(x, axis=-1, keepdims=True), 1e-12)
 
 
-def fuse(rankings, n, constant=20):
+def fuse(rankings, n, constant=RRF_CONSTANT):
     """Reciprocal rank fusion. A missing item contributes zero."""
     if constant < 0:
         raise ValueError("The fusion constant must be nonnegative")
@@ -50,9 +54,10 @@ class Index:
         self.n = len(items)
         if not self.n or dimensions < 1:
             raise ValueError("Supply items and a positive latent dimension")
+        self.dimensions = dimensions
         self.titles = [tokenize(i.title) for i in items]
         self.bodies = [tokenize(i.tags + " " + i.summary) for i in items]
-        docs = [t + t + b for t, b in zip(self.titles, self.bodies, strict=True)]
+        docs = [t * TITLE_WEIGHT + b for t, b in zip(self.titles, self.bodies, strict=True)]
         self.words = sorted({term for doc in docs for term in doc})
         if not self.words:
             raise ValueError("The catalog has no indexable words")
@@ -122,7 +127,9 @@ class Index:
         if method == "lsa":
             return self.latent @ unit(vector @ self.basis)
         if method == "rrf":
-            return fuse([self.rank(query, key, 20) for key in ("bm25", "lsa")], self.n)
+            return fuse(
+                [self.rank(query, key, SOURCE_DEPTH) for key in ("bm25", "lsa")], self.n
+            )
         raise ValueError(f"Unknown retrieval method {method}")
 
     def rank(self, query, method="bm25", k=5):

@@ -6,6 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
+from ir_recommendation.archive import METADATA, restore
+from ir_recommendation.data import catalog
+from ir_recommendation.retrieval import Index
+
 REFERENCE = Path(__file__).resolve().parents[1] / "docs" / "reference"
 
 
@@ -34,21 +38,35 @@ def compare(folder):
                         )
                 count += 1
             print(f"{count} matching rows in {filename}")
+    index = Index(catalog())
+    differences = []
     for original in sorted((REFERENCE / "weights").glob("*.npz")):
+        checkpoint = folder / "weights" / original.name
+        # restore checks the schema, version and digest against the training index.
+        bundle = restore(checkpoint, index)
+        if bundle.reranker.pool != 20:
+            raise ValueError(f"Expected the reference RankNet pool of 20 in {checkpoint}")
         with (
             np.load(original, allow_pickle=False) as a,
-            np.load(folder / "weights" / original.name, allow_pickle=False) as b,
+            np.load(checkpoint, allow_pickle=False) as b,
         ):
-            if set(a.files) != set(b.files):
+            if set(a.files) | METADATA != set(b.files):
                 raise ValueError(f"Different parameter sets in {original.name}")
             for name in a.files:
                 if a[name].dtype.kind == "U":
                     np.testing.assert_array_equal(a[name], b[name])
                 else:
-                    np.testing.assert_allclose(
-                        a[name], b[name], atol=1e-6, rtol=1e-5, err_msg=name
-                    )
-        print(f"Verified {original.name}")
+                    try:
+                        np.testing.assert_allclose(
+                            a[name], b[name], atol=1e-6, rtol=1e-5, err_msg=name
+                        )
+                    except AssertionError:
+                        error = np.abs(a[name] - b[name]).max()
+                        differences.append(f"{original.name} {name} (max abs {error:.8g})")
+        if not any(d.startswith(original.name) for d in differences):
+            print(f"Verified {original.name}")
+    if differences:
+        raise AssertionError("Parameters outside tolerance\n" + "\n".join(differences))
 
 
 if __name__ == "__main__":

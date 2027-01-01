@@ -126,15 +126,44 @@ def main(argv=None):
     study = sub.add_parser("benchmark", help="Run bundled experiments in a new folder")
     study.add_argument("--out", type=Path)
     study.add_argument("--quick", action="store_true")
+    study.add_argument("--pool", type=int, default=20, help="RankNet candidate count")
     study.add_argument("--seeds", nargs="+", type=int)
+    audit = sub.add_parser("audit", help="Trace search pools and fifth-slot decisions")
+    audit.add_argument("--out", type=Path, help="Fresh output directory")
+    audit.add_argument("--quick", action="store_true", help="Use two logs per explored batch")
+    audit.add_argument(
+        "--pools", type=int, nargs="+", help="Fusion pool sizes (default 5 10 20 40)"
+    )
+    audit.add_argument(
+        "--log-seeds", type=int, nargs="+", help="Replace the default reader log seeds"
+    )
+    audit.add_argument("--search-only", action="store_true", help="Skip simulated logs")
+    for name in ("catalog", "queries", "qrels"):
+        audit.add_argument(f"--{name}", type=Path, help=f"Custom {name} CSV for --search-only")
     args = p.parse_args(argv)
     try:
+        if args.command == "audit":
+            from .audit import run_audit
+
+            path = args.out or Path("runs") / datetime.now().strftime("audit-%Y%m%d-%H%M%S-%f")
+            run_audit(
+                path,
+                quick=args.quick,
+                pools=args.pools,
+                log_seeds=args.log_seeds,
+                search_only=args.search_only,
+                catalog_path=args.catalog,
+                query_path=args.queries,
+                qrels_path=args.qrels,
+            )
+            print(f"Wrote audit tables, figures and report to {path}")
+            return
         if args.command == "benchmark":
             from .benchmark import run
 
             path = args.out or Path("runs") / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
             seeds = args.seeds or ([7] if args.quick else [7, 19, 41])
-            summary = run(path, seeds=seeds, quick=args.quick)
+            summary = run(path, seeds=seeds, quick=args.quick, pool=args.pool)
             print(f"Wrote {len(summary)} metric rows to {path}")
             return
         if args.k < 1:
