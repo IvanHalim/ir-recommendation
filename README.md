@@ -44,6 +44,23 @@ Each notebook has executed outputs and runs independently. NumPy handles indexin
 | [10 · Bayesian personalized ranking](notebooks/10_bpr.ipynb) | Learn pairwise preferences and measure how often a sampled negative becomes a future positive. |
 | [11 · Hybrid and diversity](notebooks/11_hybrid_and_diversity.ipynb) | Tune the blend and rerank with maximal marginal relevance, measuring coverage and diversity. |
 | [12 · Audit](notebooks/12_audit.ipynb) | Reload saved models, reconstruct rankings and bootstrap paired metric changes. |
+| [13 · Retrieval vs reranking](notebooks/13_retrieval_vs_reranking.ipynb) | Detect stale vectors, work through graded NDCG and trace two missed answers from retrieval to the top five. |
+| [14 · Cold items](notebooks/14_cold_item_recommendation.ipynb) | Predict a reader’s fifth card, compute a uniform baseline by hand and compare simulated logs. |
+
+## Trace a missed card in v0.2
+
+```bash
+python -m ir_recommendation audit --quick
+python -m ir_recommendation audit --out runs/my-audit
+```
+
+Open `runs/my-audit/report.md` for the full experiment. Follow the links to inspect one candidate’s feature contributions or one reader’s displaced fifth card. Each run creates a fresh directory. The [reproduction guide](docs/reproduce.md#trace-decisions-with-the-audit-command) covers custom CSVs, new seeds and the saved tables.
+
+**Which stage failed?** For Q066, neither retrieval source found either judged answer. For Q055, the direct answer reached the pool but stayed sixth. Widening the pool from 10 to 40 raised mean candidate recall from 0.6944 to 0.8361. All 24 frozen RankNet top fives stayed identical. Check the pool before changing the ranker.
+
+**What did the fifth slot cost?** On simulated logs 121–140, a text-selected replacement raised cold-item recall from 0% to 35.5% for returning readers. Some readers lost a match on a card that others had read. The paired 95% interval for the overall NDCG@5 gain over keeping the list narrowly included zero. Both seed batches are exploratory.
+
+New model bundles check catalog text, order and indexing settings before scoring. The three shipped bundles still work with the original index. After editing indexed text, [rebuild the models](docs/reproduce.md#model-compatibility) before using learned search.
 
 ## What the benchmark found
 

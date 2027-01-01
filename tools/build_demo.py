@@ -10,7 +10,7 @@ import numpy as np
 from ir_recommendation.archive import restore
 from ir_recommendation.data import catalog, events, window
 from ir_recommendation.recommend import Shelf
-from ir_recommendation.retrieval import STOP, Index
+from ir_recommendation.retrieval import RRF_CONSTANT, SOURCE_DEPTH, STOP, Index
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,6 +38,9 @@ def build(weights, output):
         documents=bundle.towers.documents,
         embedding=bundle.towers.embedding,
         weights=bundle.reranker.weights,
+        ranknetPool=bundle.reranker.pool,
+        sourceDepth=SOURCE_DEPTH,
+        rrfConstant=RRF_CONSTANT,
         similarity=shelf.similarity,
         co=shelf.co,
         pop=shelf.popularity,

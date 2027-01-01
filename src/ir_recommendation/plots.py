@@ -96,3 +96,97 @@ def benchmark_figure(metrics, path):
         bars(ax, [names[k] for k in keys], means, title, color)
         ax.set_xlabel("Mean NDCG at 5")
     fig.savefig(path, bbox_inches="tight")
+
+
+def search_losses(ax, summary):
+    """Stack the two gaps to the ideal top five, holding RankNet weights fixed."""
+    rows = sorted((r for r in summary if r["experiment"] == "frozen"), key=lambda r: r["pool"])
+    x = np.arange(len(rows))
+    retrieval = [r["retrieval_loss"] for r in rows]
+    ordering = [r["ordering_loss"] for r in rows]
+    ax.bar(x, retrieval, width=0.63, color=GREEN, label="Missing candidates")
+    ax.bar(x, ordering, width=0.63, bottom=retrieval, color=ORANGE, label="Ordering")
+    ax.set_xticks(x, [str(r["pool"]) for r in rows])
+    ax.set_xlabel("Requested fusion candidates")
+    ax.set_ylabel("Mean loss in NDCG@5")
+    ax.set_title("Where does frozen RankNet lose relevance?")
+    ax.grid(False, axis="x")
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.10), ncol=2, borderaxespad=0)
+
+
+def search_figure(summary, path):
+    style()
+    fig = Figure(figsize=(11, 4.5), dpi=140, layout="constrained")
+    left, right = fig.subplots(1, 2)
+    search_losses(left, summary)
+    for experiment, key, label, color in (
+        ("frozen", "oracle_ndcg", "Oracle", BLUE),
+        ("frozen", "ranknet_ndcg", "Frozen", GREEN),
+        ("retrained", "ranknet_ndcg", "Retrained", ORANGE),
+        ("frozen", "rrf_ndcg", "Fusion", RED),
+    ):
+        rows = sorted(
+            (r for r in summary if r["experiment"] == experiment), key=lambda r: r["pool"]
+        )
+        right.plot(
+            [str(r["pool"]) for r in rows],
+            [r[key] for r in rows],
+            label=label,
+            color=color,
+            marker="o",
+            linestyle="--" if label == "Fusion" else "-",
+        )
+    right.set_title("How close is each list to the oracle?")
+    right.set_ylabel("Mean NDCG@5")
+    right.set_xlabel("Requested fusion candidates")
+    right.legend(
+        loc="lower left",
+        bbox_to_anchor=(0, 1.10),
+        ncol=4,
+        fontsize=9,
+        columnspacing=1,
+        borderaxespad=0,
+    )
+    fig.savefig(path)
+
+
+def reader_figure(results, path):
+    """Show within-log means with one dot per simulated log and a mean tick."""
+    style()
+    fig = Figure(figsize=(11, 2.6 * len(results) + 0.55), dpi=140, layout="constrained")
+    axes = fig.subplots(len(results), 3, squeeze=False, sharex="col")
+    labels = ["Item neighbors", "Content", "50/50", "Selected", "Uniform", "Text"]
+    keys = ["item_knn", "content", "fixed", "selected", "uniform", "text"]
+    for row, (result, panels) in enumerate(zip(results, axes, strict=True)):
+        for col, (key, title, color) in enumerate(
+            (
+                ("ndcg", "NDCG@5", GREEN),
+                ("cold_recall", "Cold recall", ORANGE),
+                ("coverage", "Catalog coverage", BLUE),
+            )
+        ):
+            ax = panels[col]
+            for j, policy in enumerate(keys):
+                values = [
+                    r[key]
+                    for r in result.logs
+                    if r["cohort"] == "returning"
+                    and r["policy"] == policy
+                    and r[key] is not None
+                ]
+                if values:
+                    ax.scatter(values, [j] * len(values), color=color, alpha=0.42, s=20)
+                    ax.scatter(np.mean(values), j, marker="|", color=INK, linewidth=2.5, s=110)
+            ax.set_yticks(range(len(keys)), labels if col == 0 else [])
+            ax.set_ylim(len(keys) - 0.45, -0.55)
+            ax.grid(False, axis="y")
+            if col == 0:
+                ax.set_ylabel(result.logs[0]["batch"].replace("_", " ").capitalize())
+            if row == 0:
+                ax.set_title(title)
+    fig.suptitle(
+        "Returning readers  ·  Each dot is a log, each dark tick is the batch mean",
+        fontsize=13,
+        weight="bold",
+    )
+    fig.savefig(path)
